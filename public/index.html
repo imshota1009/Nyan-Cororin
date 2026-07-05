@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<!--
+  にゃんコロリン：傾けて転がす肉球マーブルアドベンチャー
+  (c) NekoDev Studio  /  Three.js + Cannon.js + Web Audio API / 単一index.html
+
+  ■ Firebase Hosting デプロイ手順
+    1. このファイルを public/index.html に置く（firebase.json は同梱済み）
+    2. npm i -g firebase-tools && firebase login
+    3. firebase init hosting （既存の firebase.json を使う場合はスキップ可）
+    4. firebase deploy
+  ■ 注意: 傾き/シェイク(DeviceOrientation/DeviceMotion)は HTTPS または localhost でのみ動作。
+    file:// で直接開くとセンサーは反応しません（キーボード操作は可能）。
+    Firebase Hosting は HTTPS 配信なのでそのまま動きます。
+-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#ffe7d1">
+<title>にゃんコロリン 🐾 傾けて転がす肉球マーブルアドベンチャー</title>
+<style>
+:root{
+  --cream:#fff7ee; --peach:#ffd9b8; --pink:#ffb7c5; --brown:#7a5c49;
+  --teal:#7ec8c3; --ink:#4d3f36; --gold:#f5b942; --card:#fffdf8;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;position:fixed;touch-action:none;
+  font-family:'Hiragino Maru Gothic ProN','BIZ UDGothic','Yu Gothic',system-ui,sans-serif;
+  background:#ffe7d1;color:var(--ink);user-select:none;-webkit-user-select:none}
+canvas{display:block}
+#wrap{position:fixed;inset:0}
+.screen{position:fixed;inset:0;flex-direction:column;align-items:center;
+  justify-content:center;gap:14px;padding:24px calc(16px + env(safe-area-inset-left)) calc(24px + env(safe-area-inset-bottom));
+  background:linear-gradient(160deg,#ffe9d6 0%,#ffd9c4 45%,#ffcfd8 100%);
+  z-index:30;text-align:center;overflow-y:auto;display:none}
+.screen.show{display:flex}
+.screen.overlay{background:rgba(77,63,54,.45);backdrop-filter:blur(4px)}
+h1.logo{font-size:clamp(30px,9vw,52px);line-height:1.2;color:var(--brown);
+  text-shadow:0 3px 0 #fff,0 6px 14px rgba(122,92,73,.25)}
+.sub{font-size:clamp(12px,3.6vw,16px);color:#8b6f5c;margin-top:-6px}
+.card{background:var(--card);border-radius:22px;padding:18px 20px;max-width:420px;width:100%;
+  box-shadow:0 8px 24px rgba(122,92,73,.18);font-size:14px;line-height:1.8;text-align:left}
+.card h3{text-align:center;margin-bottom:8px;color:var(--brown)}
+.btn{appearance:none;border:none;cursor:pointer;font-family:inherit;font-weight:700;
+  font-size:17px;color:#6b4f3a;background:#fff;border-radius:999px;padding:14px 34px;
+  min-width:230px;box-shadow:0 5px 0 #e8c7a8,0 10px 18px rgba(122,92,73,.18);
+  transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #e8c7a8}
+.btn.primary{background:linear-gradient(180deg,#ffc98f,#ff9f68);color:#fff;
+  text-shadow:0 1px 2px rgba(0,0,0,.15);box-shadow:0 5px 0 #d97b45,0 10px 18px rgba(122,92,73,.25)}
+.btn.small{min-width:0;padding:9px 18px;font-size:14px}
+.btn.ghost{background:transparent;box-shadow:none;color:#8b6f5c;text-decoration:underline;font-size:14px}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:20;display:none}
+#hud.show{display:block}
+.hudTop{position:absolute;top:calc(8px + env(safe-area-inset-top));left:0;right:0;
+  display:flex;justify-content:space-between;align-items:flex-start;padding:0 12px;gap:8px}
+.pill{background:rgba(255,253,248,.9);border-radius:999px;padding:6px 14px;font-weight:700;
+  font-size:14px;box-shadow:0 3px 8px rgba(122,92,73,.18)}
+#hudTime{font-size:18px;letter-spacing:1px}
+#hudStage{font-size:12px;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#btnPause{pointer-events:auto;border:none;font-size:18px;width:42px;height:42px;border-radius:50%;
+  background:rgba(255,253,248,.92);box-shadow:0 3px 8px rgba(122,92,73,.2);cursor:pointer;flex:0 0 auto}
+#hudCoins{position:absolute;top:calc(54px + env(safe-area-inset-top));left:12px}
+#hudHint{position:absolute;bottom:calc(96px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  background:rgba(77,63,54,.6);color:#fff;font-size:12px;padding:6px 16px;border-radius:999px;white-space:nowrap}
+#btnJump{pointer-events:auto;position:absolute;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));
+  width:84px;height:84px;border-radius:50%;border:none;cursor:pointer;font-family:inherit;
+  background:radial-gradient(circle at 35% 30%,#ffd9e2,#ff9fb4);color:#8a4a5c;font-weight:700;font-size:13px;
+  box-shadow:0 6px 0 #d6798f,0 12px 20px rgba(122,92,73,.3)}
+#btnJump:active{transform:translateY(4px);box-shadow:0 2px 0 #d6798f}
+/* ---------- flash / toast / fade ---------- */
+#flash{position:fixed;top:38%;left:0;right:0;text-align:center;font-size:clamp(28px,9vw,46px);
+  font-weight:800;color:#fff;text-shadow:0 3px 0 rgba(122,92,73,.5),0 8px 18px rgba(0,0,0,.25);
+  z-index:26;opacity:0;pointer-events:none;transition:opacity .3s}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,180%);
+  background:#fffdf8;border-radius:16px;padding:12px 22px;font-weight:700;font-size:14px;z-index:40;
+  box-shadow:0 8px 24px rgba(122,92,73,.35);transition:transform .35s;white-space:nowrap}
+#toast.show{transform:translate(-50%,0)}
+#fade{position:fixed;inset:0;background:#4d3f36;opacity:0;pointer-events:none;transition:opacity .45s;z-index:25}
+#tutoBanner{position:fixed;top:calc(96px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  z-index:22;background:rgba(255,253,248,.95);border-radius:18px;padding:12px 22px;font-weight:700;
+  font-size:15px;box-shadow:0 6px 18px rgba(122,92,73,.25);display:none;text-align:center;max-width:88vw}
+#tutoBanner.show{display:block}
+#tutoBanner small{display:block;font-weight:400;color:#8b6f5c;font-size:11px;margin-top:3px}
+/* ---------- select ---------- */
+.selWrap{max-width:460px;width:100%;display:flex;flex-direction:column;gap:12px}
+.rowTitle{font-size:13px;color:#8b6f5c;font-weight:700;text-align:left;margin:2px 4px -4px}
+#charRow,#accRow{display:flex;gap:10px;overflow-x:auto;padding:8px 4px;scrollbar-width:none}
+.charCard{flex:0 0 auto;width:92px;background:var(--card);border-radius:16px;padding:8px 6px;cursor:pointer;
+  box-shadow:0 4px 10px rgba(122,92,73,.15);border:3px solid transparent;font-size:11px;line-height:1.35}
+.charCard.sel{border-color:var(--gold)}
+.charCard.lock{filter:grayscale(.9);opacity:.6}
+.charFace{width:52px;height:52px;border-radius:50%;margin:0 auto 4px;border:2px solid rgba(122,92,73,.15)}
+.charName{font-weight:700;font-size:13px}
+.charDesc{color:#8b6f5c;font-size:10px}
+.accCard{flex:0 0 auto;background:var(--card);border-radius:14px;padding:8px 14px;cursor:pointer;font-size:13px;
+  font-weight:700;box-shadow:0 4px 10px rgba(122,92,73,.15);border:3px solid transparent}
+.accCard.sel{border-color:var(--gold)}
+.accCard.lock{filter:grayscale(1);opacity:.55}
+#stageGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.stageCard{background:var(--card);border-radius:16px;padding:10px 12px;text-align:left;cursor:pointer;
+  box-shadow:0 4px 10px rgba(122,92,73,.15);position:relative;font-size:12px;line-height:1.5}
+.stageCard.lock{opacity:.55;filter:grayscale(.7)}
+.stageCard .no{font-size:10px;color:#b09a89}
+.stageCard .nm{font-weight:700;font-size:14px}
+.stageCard .bt{color:#8b6f5c;font-size:11px}
+.rankBadge{position:absolute;top:8px;right:10px;font-weight:800;font-size:20px}
+.rank-S{color:#f5b942;text-shadow:0 0 6px #ffe28f}
+.rank-A{color:#e0685e}.rank-B{color:#7ec8c3}.rank-C{color:#b09a89}
+/* ---------- clear ---------- */
+#clearRank{font-size:96px;font-weight:800;line-height:1}
+.clearStats{font-size:16px;line-height:2}
+/* ---------- settings ---------- */
+.setRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;
+  border-bottom:1px dashed #eadbcd;font-size:14px}
+.setRow:last-child{border-bottom:none}
+input[type=range]{width:150px;accent-color:#ff9f68}
+.topbar{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:460px}
+.topbar h2{color:var(--brown);font-size:20px}
+.backBtn{border:none;background:rgba(255,255,255,.8);border-radius:999px;width:40px;height:40px;
+  font-size:18px;cursor:pointer;box-shadow:0 3px 8px rgba(122,92,73,.15)}
+.note{font-size:11px;color:#a08874;line-height:1.7}
+footer{font-size:11px;color:#b09a89;margin-top:6px}
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+
+<!-- ===== HUD ===== -->
+<div id="hud">
+  <div class="hudTop">
+    <div class="pill" id="hudStage">ステージ</div>
+    <div class="pill" id="hudTime">0:00.0</div>
+    <button id="btnPause" aria-label="ポーズ">⏸</button>
+  </div>
+  <div class="pill" id="hudCoins">🐾 0/0</div>
+  <div id="hudHint"></div>
+  <button id="btnJump">🐾<br>ジャンプ</button>
+</div>
+<div id="tutoBanner"></div>
+<div id="flash"></div>
+<div id="fade"></div>
+<div id="toast"></div>
+
+<!-- ===== タイトル ===== -->
+<div id="scrTitle" class="screen show">
+  <h1 class="logo">🐱 にゃんコロリン</h1>
+  <div class="sub">〜傾けて転がす肉球マーブルアドベンチャー〜</div>
+  <div style="height:8px"></div>
+  <button class="btn primary" id="btnStart">はじめる 🐾</button>
+  <button class="btn" id="btnGoSelect">ステージセレクト</button>
+  <button class="btn" id="btnGoSettings">せってい</button>
+  <footer>NekoDev Studio</footer>
+</div>
+
+<!-- ===== センサー許可の説明 ===== -->
+<div id="scrPerm" class="screen">
+  <div class="card">
+    <h3>📱 センサーをつかいます</h3>
+    このゲームは <b>スマホを傾けて</b> 猫だんごを転がし、<b>上にシュッと振って</b> ジャンプします。<br>
+    そのために「モーションと画面の向き」センサーの許可が必要です。<br>
+    次に出るダイアログで <b>「許可」</b> を押してにゃ🙏
+    <div class="note" style="margin-top:8px">※ センサー非対応のパソコンなどでは、矢印キー/WASD＋スペースで遊べます。</div>
+  </div>
+  <button class="btn primary" id="btnPermOk">センサーをオンにして はじめる</button>
+  <button class="btn ghost" id="btnPermSkip">キーボード / ボタンで遊ぶ</button>
+</div>
+
+<!-- ===== ステージセレクト ===== -->
+<div id="scrSelect" class="screen">
+  <div class="topbar"><button class="backBtn" id="btnSelBack">←</button><h2>ステージセレクト</h2><span style="width:40px"></span></div>
+  <div class="selWrap">
+    <div class="rowTitle">🐱 キャラクター</div>
+    <div id="charRow"></div>
+    <div class="rowTitle">🎀 きせかえ（肉球コインで解放）</div>
+    <div id="accRow"></div>
+    <div class="rowTitle">🗺 ステージ（全10面）</div>
+    <div id="stageGrid"></div>
+  </div>
+</div>
+
+<!-- ===== 設定 ===== -->
+<div id="scrSettings" class="screen">
+  <div class="topbar"><button class="backBtn" id="btnSetBack">←</button><h2>せってい</h2><span style="width:40px"></span></div>
+  <div class="card">
+    <div class="setRow"><span>傾き感度</span>
+      <span>低 <input type="range" id="rngSens" min="0" max="2" step="1"> 高</span></div>
+    <div class="setRow"><span>おと（音量）</span>
+      <span>🔈 <input type="range" id="rngVol" min="0" max="100" step="5"> 🔊</span></div>
+    <div class="setRow"><span>水平リセット</span>
+      <button class="btn small" id="btnCalib">今の角度を基準にする</button></div>
+    <div class="setRow"><span>チュートリアル</span>
+      <button class="btn small" id="btnTuto">もういちど受ける</button></div>
+    <div class="setRow"><span>セーブデータ</span>
+      <button class="btn small" id="btnReset">リセット</button></div>
+  </div>
+  <div class="card">
+    <h3>🏆 じっせき</h3>
+    <div id="achvList" style="font-size:13px;line-height:2"></div>
+  </div>
+</div>
+
+<!-- ===== ポーズ ===== -->
+<div id="scrPause" class="screen overlay">
+  <div class="card" style="text-align:center">
+    <h3>⏸ ひとやすみ</h3>
+    <div class="setRow"><span>傾き感度</span>
+      <span>低 <input type="range" id="rngSensP" min="0" max="2" step="1"> 高</span></div>
+    <div class="setRow"><span>水平リセット</span>
+      <button class="btn small" id="btnCalibP">今の角度を基準に</button></div>
+  </div>
+  <button class="btn primary" id="btnResume">つづける</button>
+  <button class="btn" id="btnRetry">さいしょから</button>
+  <button class="btn" id="btnQuit">ステージセレクトへ</button>
+</div>
+
+<!-- ===== クリア ===== -->
+<div id="scrClear" class="screen overlay">
+  <h1 class="logo" style="font-size:34px">🛏 ゴール！</h1>
+  <div id="clearRank" class="rank-S">S</div>
+  <div class="card clearStats" id="clearStats" style="text-align:center"></div>
+  <div class="btnrow">
+    <button class="btn primary" id="btnNext">つぎのステージ ▶</button>
+    <button class="btn" id="btnAgain">もういちど</button>
+    <button class="btn" id="btnToSelect">セレクトへ</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+<script>
+'use strict';
+/* =====================================================================
+   にゃんコロリン main script
+   構成: 1)保存/データ 2)Audio 3)Input 4)3D/物理 5)ステージ 6)ゲームループ 7)UI
+===================================================================== */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- 1. セーブデータ ---------- */
+const SAVE_KEY='nyanKororin_v1';
+function defaultSave(){return{
+  sens:1,vol:80,tutorialDone:false,charId:'koron',acc:'none',
+  cleared:{},best:{},rank:{},totalCoins:0,
+  achv:{firstClear:false,noMiss:false,allCoins:false,allS:false,allChars:false}
+};}
+let SAVE=defaultSave();
+try{const s=localStorage.getItem(SAVE_KEY);if(s)SAVE=Object.assign(defaultSave(),JSON.parse(s));}catch(e){}
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(SAVE));}catch(e){}}
+
+/* ---------- キャラクター8体 ---------- */
+const CHARS=[
+ {id:'koron',  name:'ころん',  fur:'三毛',        desc:'バランス型',       pat:'mike', base:'#fff3e4',mark:'#f2a25c',mark2:'#665a4e',mass:1.00,force:1.00,jump:1.00,damp:0.28,pitch:1.00,unlock:0},
+ {id:'kuromame',name:'くろまめ',fur:'黒猫',        desc:'軽くてすばやい',   pat:'solid',base:'#494452',mark:'#494452',mark2:'#494452',mass:0.80,force:1.18,jump:1.05,damp:0.22,pitch:1.25,unlock:1},
+ {id:'mofuko', name:'もふこ',  fur:'アメショ',    desc:'重くて安定',       pat:'tabby',base:'#cdd2db',mark:'#8d93a3',mark2:'#8d93a3',mass:1.45,force:1.08,jump:0.90,damp:0.34,pitch:0.90,unlock:2},
+ {id:'mikan',  name:'みかん',  fur:'茶トラ',      desc:'ジャンプ力が高い', pat:'tabby',base:'#ffd39a',mark:'#f09b4c',mark2:'#f09b4c',mass:1.00,force:1.00,jump:1.38,damp:0.28,pitch:1.10,unlock:4},
+ {id:'yuki',   name:'ゆき',    fur:'白猫',        desc:'ツルツルころがる', pat:'solid',base:'#ffffff',mark:'#ffffff',mark2:'#ffffff',mass:0.95,force:1.06,jump:1.00,damp:0.10,pitch:1.15,unlock:5},
+ {id:'sora',   name:'そら',    fur:'ロシアンブルー',desc:'高速むき',       pat:'solid',base:'#a4b6c8',mark:'#a4b6c8',mark2:'#a4b6c8',mass:1.00,force:1.26,jump:1.00,damp:0.08,pitch:1.05,unlock:7},
+ {id:'tama',   name:'たま',    fur:'サビ猫',      desc:'コントロール重視', pat:'sabi', base:'#6e5a4e',mark:'#c98a4b',mark2:'#3f3630',mass:1.10,force:0.95,jump:1.00,damp:0.55,pitch:0.95,unlock:8},
+ {id:'leo',    name:'れお',    fur:'メインクーン',desc:'かくれ最強',       pat:'tabby',base:'#c39a6b',mark:'#8a6138',mark2:'#8a6138',mass:1.10,force:1.22,jump:1.22,damp:0.30,pitch:0.80,unlock:'achv'}
+];
+const ACCESSORIES=[
+ {id:'none',  name:'なし',     need:0},
+ {id:'ribbon',name:'🎀 りぼん', need:50},
+ {id:'hat',   name:'🎩 ぼうし', need:150},
+ {id:'crown', name:'👑 おうかん',need:300}
+];
+const ACHV_DEF=[
+ {id:'firstClear',name:'はじめてのゴール',desc:'どれかのステージをクリア'},
+ {id:'noMiss',   name:'そつなくコロリン', desc:'ノーミスでクリア'},
+ {id:'allCoins', name:'肉球コレクター',   desc:'1ステージの全コイン獲得'},
+ {id:'allS',     name:'Sランクマスター',  desc:'全ステージでSランク'},
+ {id:'allChars', name:'ねこ大集合',       desc:'通常キャラ7体を解放'}
+];
+function charUnlocked(ch){
+  if(ch.unlock===0)return true;
+  if(ch.unlock==='achv')return ACHV_DEF.slice(0,4).every(a=>SAVE.achv[a.id])&&SAVE.achv.allChars;
+  return !!SAVE.cleared[ch.unlock];
+}
+function currentChar(){return CHARS.find(c=>c.id===SAVE.charId&&charUnlocked(c))||CHARS[0];}
+
+/* =====================================================================
+   2. Audio — Web Audio API 合成（BGM10曲＋メニュー曲、クロスフェード、SE）
+===================================================================== */
+const mf=m=>440*Math.pow(2,(m-69)/12);
+const BGM_DEFS={
+ menu:{bpm:80,wl:'sine',wb:'triangle',vol:.5,hat:0,
+  mel:[72,0,0,74,76,0,0,79,76,0,74,0,72,0,0,0,69,0,0,72,74,0,0,76,74,0,72,0,69,0,0,0],
+  bass:[48,0,0,0,52,0,0,0,55,0,0,0,52,0,0,0],
+  pad:[[60,64,67],[57,60,64],[53,57,60],[55,59,62]]},
+ s1:{bpm:72,wl:'sine',wb:'triangle',vol:.5,hat:0, // chill・ゆったり
+  mel:[76,0,0,0,79,0,76,0,74,0,0,0,72,0,0,0,74,0,0,0,76,0,74,0,72,0,0,0,69,0,0,0],
+  bass:[48,0,0,0,0,0,0,0,45,0,0,0,0,0,0,0],
+  pad:[[60,64,67],[57,60,64]]},
+ s2:{bpm:122,wl:'square',wb:'triangle',vol:.42,hat:4, // 軽快ポップ
+  mel:[72,72,0,74,76,0,74,76,79,0,76,0,74,72,0,0,72,72,0,74,76,0,79,76,74,0,72,0,67,0,0,0],
+  bass:[48,0,48,0,43,0,43,0,45,0,45,0,47,0,47,0],
+  pad:[[60,64,67],[55,59,62],[57,60,64],[59,62,67]]},
+ s3:{bpm:100,wl:'triangle',wb:'triangle',vol:.5,hat:0, // のどかアコースティック
+  mel:[67,0,71,0,74,0,71,0,72,0,69,0,67,0,0,0,66,0,69,0,71,0,69,0,67,0,64,0,62,0,0,0],
+  bass:[43,0,0,0,50,0,0,0,48,0,0,0,50,0,0,0],
+  pad:[[55,59,62],[60,64,67],[57,60,64],[62,66,69]]},
+ s4:{bpm:138,wl:'square',wb:'square',vol:.38,hat:2, // テンポ速め
+  mel:[69,0,72,0,76,0,72,0,74,0,71,0,74,0,76,0,69,0,72,0,76,0,79,0,77,0,74,0,72,0,71,0],
+  bass:[45,45,0,45,0,45,0,45,41,41,0,41,0,41,0,41],
+  pad:[[57,60,64],[53,57,60]]},
+ s5:{bpm:132,wl:'sawtooth',wb:'sawtooth',vol:.34,hat:2, // 爽快シンセ
+  mel:[76,0,76,79,0,76,0,74,72,0,72,76,0,72,0,69,77,0,77,81,0,77,0,76,74,0,74,77,0,74,0,72],
+  bass:[48,0,48,48,0,48,48,0,41,0,41,41,0,41,41,0],
+  pad:[[60,64,67],[53,57,60],[57,60,64],[55,59,62]]},
+ s6:{bpm:92,wl:'triangle',wb:'triangle',vol:.5,hat:4,swing:true, // しっとりジャズ
+  mel:[74,0,77,0,81,0,79,0,77,0,74,0,72,0,0,0,71,0,74,0,77,0,76,0,72,0,69,0,67,0,0,0],
+  bass:[50,0,53,0,55,0,53,0,48,0,52,0,45,0,49,0],
+  pad:[[62,65,69,72],[55,59,62,65],[60,64,67,71],[57,61,64,67]]},
+ s7:{bpm:126,wl:'sawtooth',wb:'sawtooth',vol:.32,hat:2, // ネオン風エレクトロ
+  mel:[69,0,0,69,72,0,69,0,67,0,0,67,64,0,67,0,69,0,0,69,74,0,72,0,71,0,0,67,64,0,0,0],
+  bass:[45,45,57,45,45,57,45,57,41,41,53,41,41,53,41,53],
+  pad:[[57,60,64],[53,57,60]]},
+ s8:{bpm:116,wl:'square',wb:'triangle',vol:.4,hat:4, // わくわくマーチ
+  mel:[72,0,72,0,76,0,72,0,79,0,79,0,76,0,72,0,77,0,77,0,76,0,74,0,72,0,74,0,76,0,0,0],
+  bass:[48,0,55,0,48,0,55,0,53,0,60,0,55,0,55,0],
+  pad:[[60,64,67],[53,57,60],[55,59,62],[60,64,67]]},
+ s9:{bpm:60,wl:'sine',wb:'sine',vol:.5,hat:0, // ふわふわアンビエント
+  mel:[84,0,0,0,0,0,0,0,81,0,0,0,0,0,0,0,79,0,0,0,0,0,0,0,76,0,0,0,0,0,0,0],
+  bass:[48,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  pad:[[60,64,67,71],[57,62,64,69]]},
+ s10:{bpm:84,wl:'sawtooth',wb:'triangle',vol:.38,hat:4, // 壮大テーマ
+  mel:[69,0,0,0,76,0,0,0,74,0,72,0,74,0,76,0,77,0,0,0,76,0,0,0,74,0,71,0,69,0,0,0],
+  bass:[45,0,45,0,45,0,45,0,41,0,41,0,43,0,43,0],
+  pad:[[57,60,64],[53,57,60],[55,59,62],[57,60,64]]}
+};
+const AudioSys={
+ ctx:null,master:null,sfxG:null,bgmG:[null,null],cur:0,activeBgm:null,timer:null,
+ step:0,nextT:0,def:null,nbuf:null,rollGain:null,rollFilter:null,pendingBgm:null,
+ init(){
+  if(this.ctx)return;
+  const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
+  this.ctx=new AC();
+  this.master=this.ctx.createGain(); this.master.gain.value=SAVE.vol/100; this.master.connect(this.ctx.destination);
+  this.sfxG=this.ctx.createGain(); this.sfxG.gain.value=.9; this.sfxG.connect(this.master);
+  for(let i=0;i<2;i++){this.bgmG[i]=this.ctx.createGain();this.bgmG[i].gain.value=0;this.bgmG[i].connect(this.master);}
+  const len=this.ctx.sampleRate*1.5;
+  this.nbuf=this.ctx.createBuffer(1,len,this.ctx.sampleRate);
+  const d=this.nbuf.getChannelData(0); for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  const src=this.ctx.createBufferSource(); src.buffer=this.nbuf; src.loop=true;
+  this.rollFilter=this.ctx.createBiquadFilter(); this.rollFilter.type='lowpass'; this.rollFilter.frequency.value=300;
+  this.rollGain=this.ctx.createGain(); this.rollGain.gain.value=0;
+  src.connect(this.rollFilter); this.rollFilter.connect(this.rollGain); this.rollGain.connect(this.master);
+  src.start();
+  if(this.pendingBgm){const b=this.pendingBgm;this.pendingBgm=null;this.playBgm(b);}
+ },
+ resume(){if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume();},
+ setVol(v){if(this.master)this.master.gain.value=v/100;},
+ setRoll(speed,grounded){
+  if(!this.ctx)return;
+  const g=grounded?clamp(speed/14,0,.14):0;
+  this.rollGain.gain.setTargetAtTime(g,this.ctx.currentTime,.1);
+  this.rollFilter.frequency.setTargetAtTime(200+speed*55,this.ctx.currentTime,.1);
+ },
+ tone(f,dur,type,vol,when,glideTo,dest){
+  if(!this.ctx||f<=0)return;
+  const t=(when!==undefined&&when!==null)?when:this.ctx.currentTime;
+  const o=this.ctx.createOscillator(),g=this.ctx.createGain();
+  o.type=type||'sine'; o.frequency.setValueAtTime(f,t);
+  if(glideTo)o.frequency.exponentialRampToValueAtTime(glideTo,t+dur);
+  g.gain.setValueAtTime(.0001,t);
+  g.gain.exponentialRampToValueAtTime(Math.max(vol,.001),t+.012);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g); g.connect(dest||this.sfxG); o.start(t); o.stop(t+dur+.05);
+ },
+ noiseHit(dur,vol,when,freq,dest){
+  if(!this.ctx)return;
+  const t=(when!==undefined&&when!==null)?when:this.ctx.currentTime;
+  const s=this.ctx.createBufferSource(); s.buffer=this.nbuf;
+  const f=this.ctx.createBiquadFilter(); f.type=freq>2500?'highpass':'lowpass'; f.frequency.value=freq;
+  const g=this.ctx.createGain();
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  s.connect(f); f.connect(g); g.connect(dest||this.sfxG); s.start(t); s.stop(t+dur+.05);
+ },
+ /* ---- SE ---- */
+ sfxClick(){this.tone(660,.07,'square',.12);},
+ sfxCoin(){this.tone(1318,.09,'sine',.22);this.tone(1760,.22,'sine',.2,this.ctx?this.ctx.currentTime+.07:0);},
+ sfxNiboshi(){this.tone(880,.08,'triangle',.2);this.tone(1108,.1,'triangle',.2,this.ctx?this.ctx.currentTime+.06:0);this.tone(1318,.18,'triangle',.2,this.ctx?this.ctx.currentTime+.12:0);},
+ sfxJump(p){this.tone(280*(p||1),.2,'triangle',.25,null,620*(p||1));}, // ぽよん
+ sfxLand(){this.noiseHit(.13,.2,null,500);this.tone(140,.12,'sine',.2,null,90);}, // ぽふっ
+ sfxBoost(){this.noiseHit(.35,.18,null,1800);this.tone(300,.3,'sawtooth',.1,null,900);},
+ sfxCheckpoint(){const t=this.ctx?this.ctx.currentTime:0;[880,1108,1318].forEach((f,i)=>this.tone(f,.16,'sine',.18,t+i*.07));},
+ sfxMeow(pitch,sad){ // にゃ〜
+  if(!this.ctx)return; const t=this.ctx.currentTime,p=pitch||1;
+  const o=this.ctx.createOscillator(),g=this.ctx.createGain(),f=this.ctx.createBiquadFilter();
+  o.type='sawtooth'; f.type='bandpass'; f.frequency.value=1100*p; f.Q.value=2;
+  if(sad){o.frequency.setValueAtTime(620*p,t);o.frequency.linearRampToValueAtTime(480*p,t+.25);o.frequency.exponentialRampToValueAtTime(200*p,t+.85);}
+  else{o.frequency.setValueAtTime(480*p,t);o.frequency.linearRampToValueAtTime(820*p,t+.12);o.frequency.exponentialRampToValueAtTime(420*p,t+.4);}
+  const dur=sad?.9:.45;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.26,t+.05);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(f);f.connect(g);g.connect(this.sfxG);o.start(t);o.stop(t+dur+.05);
+ },
+ sfxFanfare(){
+  if(!this.ctx)return; const t=this.ctx.currentTime;
+  [[72,0],[76,.14],[79,.28],[84,.42]].forEach(n=>this.tone(mf(n[0]),.24,'square',.2,t+n[1]));
+  [72,76,79,84].forEach(n=>this.tone(mf(n),1.1,'triangle',.12,t+.6));
+  this.noiseHit(.5,.08,t+.6,7000);
+ },
+ /* ---- BGM ---- */
+ playBgm(id){
+  if(!this.ctx){this.pendingBgm=id;return;}
+  if(this.activeBgm===id)return;
+  this.activeBgm=id;
+  const def=BGM_DEFS[id]; if(!def){this.stopBgm();return;}
+  const old=this.cur; this.cur=1-this.cur;
+  const t=this.ctx.currentTime;
+  this.bgmG[old].gain.cancelScheduledValues(t);
+  this.bgmG[old].gain.setValueAtTime(this.bgmG[old].gain.value,t);
+  this.bgmG[old].gain.linearRampToValueAtTime(0,t+1.6);      // クロスフェード
+  this.bgmG[this.cur].gain.cancelScheduledValues(t);
+  this.bgmG[this.cur].gain.setValueAtTime(this.bgmG[this.cur].gain.value,t);
+  this.bgmG[this.cur].gain.linearRampToValueAtTime(def.vol,t+1.6);
+  this.def=def; this.step=0; this.nextT=t+.06;
+  if(!this.timer)this.timer=setInterval(()=>this.schedule(),40);
+ },
+ stopBgm(){
+  this.activeBgm=null; this.def=null;
+  if(!this.ctx)return; const t=this.ctx.currentTime;
+  for(const g of this.bgmG){g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.8);}
+ },
+ schedule(){
+  if(!this.def||!this.ctx)return;
+  const d=this.def, spb=60/d.bpm/4, dest=this.bgmG[this.cur];
+  if(this.nextT<this.ctx.currentTime-.3)this.nextT=this.ctx.currentTime+.05;
+  while(this.nextT<this.ctx.currentTime+.2){
+   const s=this.step; let t=this.nextT;
+   if(d.swing&&s%2===1)t+=spb*.3;
+   const m=d.mel[s%d.mel.length]; if(m)this.tone(mf(m),spb*1.9,d.wl,.15,t,0,dest);
+   const b=d.bass[s%d.bass.length]; if(b)this.tone(mf(b),spb*3.2,d.wb,.2,t,0,dest);
+   if(d.hat&&s%d.hat===0)this.noiseHit(.035,.06,t,6500,dest);
+   if(d.pad&&s%16===0){const ch=d.pad[Math.floor(s/16)%d.pad.length];for(const n of ch)this.tone(mf(n),spb*15,'sine',.045,t,0,dest);}
+   this.step++; this.nextT+=spb;
+  }
+ }
+};
+
+/* =====================================================================
+   3. Input — 傾き(DeviceOrientation) / シェイク(DeviceMotion) / フォールバック
+   ・gamma(左右)・beta(前後) を重力方向にマッピング
+   ・キャリブレーション＋デッドゾーン＋ローパスで手ブレ抑制
+   ・iOS13+ は「はじめる」タップ内で requestPermission()（自動呼び出しは不可）
+===================================================================== */
+const Input={
+ tx:0,tz:0,            // 平滑化済み -1..1
+ rawB:0,rawG:0,calB:0,calG:0,
+ granted:false,listening:false,sensorSeen:false,
+ keys:{},shakeCd:0,jumpQueued:false,
+ SENS:[0.7,1.0,1.45],DEAD:.05,LP:.18,
+ needsPermission(){
+  return typeof DeviceOrientationEvent!=='undefined'&&
+         typeof DeviceOrientationEvent.requestPermission==='function';
+ },
+ async requestPermission(){ // 必ずタップハンドラ内から呼ぶこと（iOSの制約）
+  let ok=true;
+  try{
+   if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    ok=(await DeviceOrientationEvent.requestPermission())==='granted';
+   }
+   if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){
+    try{await DeviceMotionEvent.requestPermission();}catch(e){}
+   }
+  }catch(e){ok=false;}
+  this.granted=ok;
+  if(ok)this.attach();
+  return ok;
+ },
+ attach(){
+  if(this.listening)return; this.listening=true;
+  window.addEventListener('deviceorientation',e=>{
+   if(e.beta===null&&e.gamma===null)return;
+   this.sensorSeen=true;
+   let b=e.beta||0,g=e.gamma||0;
+   const ang=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(window.orientation||0);
+   if(ang===90){const t=b;b=-g;g=t;}
+   else if(ang===-90||ang===270){const t=b;b=g;g=-t;}
+   else if(ang===180){b=-b;g=-g;}
+   this.rawB=b; this.rawG=g;
+  });
+  window.addEventListener('devicemotion',e=>{
+   const a=e.acceleration; if(!a)return;
+   const mag=Math.sqrt((a.x||0)**2+(a.y||0)**2+(a.z||0)**2);
+   const up=Math.max(a.y||0,a.z||0); // 上振り成分を重視
+   if(mag>13&&up>6&&this.shakeCd<=0){this.jumpQueued=true;this.shakeCd=.6;} // 0.6秒クールダウン
+  });
+ },
+ attachKeyboard(){
+  window.addEventListener('keydown',e=>{
+   this.keys[e.code]=true;
+   if(e.code==='Space'){this.jumpQueued=true;e.preventDefault();}
+   if(e.code==='Escape')UI.togglePause();
+  });
+  window.addEventListener('keyup',e=>{this.keys[e.code]=false;});
+ },
+ calibrate(){this.calB=this.rawB;this.calG=this.rawG;}, // 今の角度を水平の基準に
+ queueJump(){if(this.shakeCd<=0){this.jumpQueued=true;this.shakeCd=.3;}},
+ consumeJump(){const j=this.jumpQueued;this.jumpQueued=false;return j;},
+ update(dt){
+  this.shakeCd=Math.max(0,this.shakeCd-dt);
+  const sens=this.SENS[SAVE.sens]||1;
+  let targX=0,targZ=0;
+  if(this.sensorSeen){
+   targX=clamp((this.rawG-this.calG)/28,-1,1)*sens;
+   targZ=clamp((this.rawB-this.calB)/28,-1,1)*sens;
+  }
+  // キーボードフォールバック（センサーと併用可）
+  const k=this.keys;
+  if(k['ArrowLeft']||k['KeyA'])targX-=1;
+  if(k['ArrowRight']||k['KeyD'])targX+=1;
+  if(k['ArrowUp']||k['KeyW'])targZ-=1;
+  if(k['ArrowDown']||k['KeyS'])targZ+=1;
+  targX=clamp(targX,-1.2,1.2); targZ=clamp(targZ,-1.2,1.2);
+  if(Math.abs(targX)<this.DEAD)targX=0;
+  if(Math.abs(targZ)<this.DEAD)targZ=0;
+  this.tx=lerp(this.tx,targX,this.LP);   // ローパス
+  this.tz=lerp(this.tz,targZ,this.LP);
+ }
+};
+
+/* =====================================================================
+   4. 3D描画(Three.js) / 物理(Cannon.js) / 猫ボール / パーティクル
+===================================================================== */
+let renderer,scene,camera,hemiLight,dirLight,world;
+let ballBody=null,ballGroup=null,ballMesh=null,accMesh=null,ballR=.42;
+const BALL_H=ballR; // 見た目中心＝物理中心
+
+function initThree(){
+ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.shadowMap.enabled=true;
+ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ $('wrap').appendChild(renderer.domElement);
+ scene=new THREE.Scene();
+ camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,220);
+ camera.position.set(0,6,8);
+ hemiLight=new THREE.HemisphereLight(0xfff5e8,0xc9b6a4,.85); scene.add(hemiLight);
+ dirLight=new THREE.DirectionalLight(0xffffff,.85);
+ dirLight.position.set(6,14,6);
+ dirLight.castShadow=true;
+ dirLight.shadow.mapSize.set(1024,1024);
+ dirLight.shadow.camera.left=-16;dirLight.shadow.camera.right=16;
+ dirLight.shadow.camera.top=16;dirLight.shadow.camera.bottom=-16;
+ dirLight.shadow.camera.far=60;
+ scene.add(dirLight); scene.add(dirLight.target);
+ window.addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+ });
+}
+function initPhysics(){
+ world=new CANNON.World();
+ world.gravity.set(0,-22,0);
+ world.broadphase=new CANNON.SAPBroadphase(world);
+ world.solver.iterations=10;
+ world.defaultContactMaterial.friction=.45;
+ world.defaultContactMaterial.restitution=.15;
+}
+
+/* ---- 毛柄テクスチャをコード生成 ---- */
+function makeFurCanvas(ch,size){
+ const cv=document.createElement('canvas');cv.width=cv.height=size||256;
+ const c=cv.getContext('2d'),S=cv.width;
+ c.fillStyle=ch.base;c.fillRect(0,0,S,S);
+ const blotch=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,r,r*.75,Math.random()*3,0,7);c.fill();};
+ if(ch.pat==='mike'){
+  blotch(S*.2,S*.25,S*.16,ch.mark);blotch(S*.75,S*.6,S*.14,ch.mark);
+  blotch(S*.55,S*.15,S*.12,ch.mark2);blotch(S*.15,S*.7,S*.11,ch.mark2);
+  blotch(S*.85,S*.2,S*.1,ch.mark);
+ }else if(ch.pat==='sabi'){
+  for(let i=0;i<26;i++)blotch(Math.random()*S,Math.random()*S,S*.05+Math.random()*S*.06,i%2?ch.mark:ch.mark2);
+ }else if(ch.pat==='tabby'){
+  c.strokeStyle=ch.mark;c.lineWidth=S*.05;c.lineCap='round';
+  for(let i=0;i<7;i++){const y=S*(.08+i*.14);c.beginPath();c.moveTo(S*.05,y);
+   c.quadraticCurveTo(S*.5,y+S*.07,S*.95,y);c.stroke();}
+ }
+ // ねむり顔（猫だんご）
+ const fx=S*.5,fy=S*.52;
+ c.strokeStyle=ch.pat==='solid'&&ch.base==='#494452'?'#e8e0d0':'#5a463a';
+ c.lineWidth=S*.018;c.lineCap='round';
+ c.beginPath();c.arc(fx-S*.09,fy,S*.045,Math.PI*.15,Math.PI*.85);c.stroke(); // 目（閉）
+ c.beginPath();c.arc(fx+S*.09,fy,S*.045,Math.PI*.15,Math.PI*.85);c.stroke();
+ c.fillStyle='#e58a8a';c.beginPath();c.ellipse(fx,fy+S*.055,S*.02,S*.014,0,0,7);c.fill(); // 鼻
+ c.beginPath();c.moveTo(fx,fy+S*.07);c.quadraticCurveTo(fx-S*.03,fy+S*.11,fx-S*.06,fy+S*.09);c.stroke();
+ c.beginPath();c.moveTo(fx,fy+S*.07);c.quadraticCurveTo(fx+S*.03,fy+S*.11,fx+S*.06,fy+S*.09);c.stroke();
+ c.globalAlpha=.5;c.fillStyle='#ff9db0';
+ c.beginPath();c.ellipse(fx-S*.16,fy+S*.05,S*.035,S*.022,0,0,7);c.fill(); // ほっぺ
+ c.beginPath();c.ellipse(fx+S*.16,fy+S*.05,S*.035,S*.022,0,0,7);c.fill();
+ c.globalAlpha=1;
+ // 肉球スタンプ
+ c.fillStyle='rgba(230,140,150,.55)';
+ const paw=(x,y,r)=>{c.beginPath();c.ellipse(x,y,r,r*.8,0,0,7);c.fill();
+  for(let i=-1;i<=1;i++){c.beginPath();c.ellipse(x+i*r*.7,y-r*.9,r*.32,r*.4,0,0,7);c.fill();}};
+ paw(S*.3,S*.85,S*.04);paw(S*.72,S*.88,S*.035);
+ return cv;
+}
+function charFaceDataURL(ch){return makeFurCanvas(ch,96).toDataURL();}
+
+/* ---- 猫ボール生成 ---- */
+function buildBall(ch){
+ if(ballGroup){scene.remove(ballGroup);ballGroup=null;}
+ if(ballBody){world.removeBody(ballBody);ballBody=null;}
+ ballGroup=new THREE.Group();
+ const tex=new THREE.CanvasTexture(makeFurCanvas(ch,256));
+ const mat=new THREE.MeshLambertMaterial({map:tex});
+ ballMesh=new THREE.Mesh(new THREE.SphereGeometry(ballR,20,16),mat);
+ ballMesh.castShadow=true;
+ // 耳（転がる本体に付ける＝丸まった猫）
+ const earMat=new THREE.MeshLambertMaterial({color:ch.base});
+ const earInMat=new THREE.MeshLambertMaterial({color:0xff9db0});
+ for(const s of[-1,1]){
+  const ear=new THREE.Mesh(new THREE.ConeGeometry(ballR*.32,ballR*.5,4),earMat);
+  ear.position.set(s*ballR*.5,ballR*.85,0);ear.rotation.z=-s*.5;ballMesh.add(ear);
+  const inn=new THREE.Mesh(new THREE.ConeGeometry(ballR*.18,ballR*.3,4),earInMat);
+  inn.position.y=ballR*.04;ear.add(inn);
+ }
+ // しっぽ（巻き付き）
+ const tail=new THREE.Mesh(new THREE.TorusGeometry(ballR*.95,ballR*.13,6,14,Math.PI*1.1),
+  new THREE.MeshLambertMaterial({color:ch.mark}));
+ tail.rotation.x=Math.PI/2;tail.position.y=-ballR*.25;ballMesh.add(tail);
+ ballGroup.add(ballMesh);
+ // アクセサリー（転がらないよう別ノード）
+ accMesh=new THREE.Group();
+ const acc=SAVE.acc;
+ if(acc==='ribbon'){
+  const m=new THREE.MeshLambertMaterial({color:0xff6f91});
+  const l=new THREE.Mesh(new THREE.ConeGeometry(ballR*.28,ballR*.5,4),m);
+  l.rotation.z=Math.PI/2;l.position.x=-ballR*.28;accMesh.add(l);
+  const r=new THREE.Mesh(new THREE.ConeGeometry(ballR*.28,ballR*.5,4),m);
+  r.rotation.z=-Math.PI/2;r.position.x=ballR*.28;accMesh.add(r);
+  const k=new THREE.Mesh(new THREE.SphereGeometry(ballR*.14,8,8),m);accMesh.add(k);
+  accMesh.position.y=ballR*1.05;
+ }else if(acc==='hat'){
+  const m=new THREE.MeshLambertMaterial({color:0x5b4a6b});
+  const brim=new THREE.Mesh(new THREE.CylinderGeometry(ballR*.55,ballR*.55,ballR*.06,12),m);accMesh.add(brim);
+  const top=new THREE.Mesh(new THREE.CylinderGeometry(ballR*.32,ballR*.36,ballR*.45,12),m);
+  top.position.y=ballR*.24;accMesh.add(top);
+  accMesh.position.y=ballR*.95;
+ }else if(acc==='crown'){
+  const m=new THREE.MeshLambertMaterial({color:0xf5b942});
+  const ring=new THREE.Mesh(new THREE.CylinderGeometry(ballR*.4,ballR*.45,ballR*.25,8,1,true),m);
+  ring.material.side=THREE.DoubleSide;accMesh.add(ring);
+  for(let i=0;i<5;i++){const sp=new THREE.Mesh(new THREE.ConeGeometry(ballR*.09,ballR*.25,4),m);
+   const a=i/5*Math.PI*2;sp.position.set(Math.cos(a)*ballR*.4,ballR*.2,Math.sin(a)*ballR*.4);accMesh.add(sp);}
+  accMesh.position.y=ballR*.95;
+ }
+ ballGroup.add(accMesh);
+ scene.add(ballGroup);
+ // 物理ボディ
+ ballBody=new CANNON.Body({mass:ch.mass,shape:new CANNON.Sphere(ballR)});
+ ballBody.linearDamping=ch.damp*.6;
+ ballBody.angularDamping=ch.damp*.8;
+ world.addBody(ballBody);
+}
+
+/* ---- パーティクル ---- */
+const Particles={pool:[],tex:null,
+ init(){
+  const cv=document.createElement('canvas');cv.width=cv.height=32;
+  const c=cv.getContext('2d');
+  const g=c.createRadialGradient(16,16,2,16,16,15);
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(1,'rgba(255,255,255,0)');
+  c.fillStyle=g;c.fillRect(0,0,32,32);
+  this.tex=new THREE.CanvasTexture(cv);
+  for(let i=0;i<50;i++){
+   const m=new THREE.Sprite(new THREE.SpriteMaterial({map:this.tex,transparent:true,depthWrite:false}));
+   m.visible=false;scene.add(m);
+   this.pool.push({m,vx:0,vy:0,vz:0,life:0,max:1,size:1});
+  }
+ },
+ spawn(x,y,z,n,color,spread,up,size){
+  let c=0;
+  for(const p of this.pool){
+   if(p.life>0)continue;
+   p.life=p.max=.4+Math.random()*.4;
+   p.vx=(Math.random()-.5)*spread;p.vz=(Math.random()-.5)*spread;
+   p.vy=Math.random()*up;
+   p.size=(size||.3)*(0.6+Math.random()*.8);
+   p.m.position.set(x,y,z);p.m.material.color.set(color);p.m.visible=true;
+   if(++c>=n)break;
+  }
+ },
+ update(dt){
+  for(const p of this.pool){
+   if(p.life<=0)continue;
+   p.life-=dt;
+   if(p.life<=0){p.m.visible=false;continue;}
+   p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;
+   p.vy-=4*dt;
+   const s=p.size*(p.life/p.max);
+   p.m.scale.set(s,s,s);
+   p.m.material.opacity=p.life/p.max;
+  }
+ }
+};
+
+/* =====================================================================
+   5. ステージビルダー & 全10面＋チュートリアル
+   ギミック: 動く床/回転円盤/シーソー/氷/はちみつ/扇風機/ブースト/CP
+===================================================================== */
+const ICE_COL=0xbfe4f7,HONEY_COL=0xffca5f,BOOST_COL=0xff8f6b;
+class StageBuilder{
+ constructor(pal){
+  this.pal=pal;
+  this.group=new THREE.Group();
+  this.bodies=[];this.movers=[];this.spinners=[];this.seesaws=[];this.fans=[];
+  this.zones=[];this.coins=[];this.checkpoints=[];
+  this.goalPos=null;this.goalRing=null;
+  this.startPos=new THREE.Vector3(0,1.2,2);this.fallY=-9;this.altFlag=false;
+ }
+ _mat(c,op){const m=new THREE.MeshLambertMaterial({color:c});if(op!==undefined){m.transparent=true;m.opacity=op;}return m;}
+ _add(mesh,body){mesh.receiveShadow=true;this.group.add(mesh);if(body){this.bodies.push(body);}}
+ _staticBox(cx,cy,cz,w,h,d,quat,color,op){
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),this._mat(color,op));
+  mesh.position.set(cx,cy,cz);if(quat)mesh.quaternion.copy(quat);
+  const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2))});
+  body.position.set(cx,cy,cz);if(quat)body.quaternion.set(quat.x,quat.y,quat.z,quat.w);
+  this._add(mesh,body);return{mesh,body};
+ }
+ box(x,y,z,w,h,d,opt){ // y=上面の高さ、x/zは中心
+  opt=opt||{};
+  let color=opt.color!==undefined?opt.color:( (this.altFlag=!this.altFlag)?this.pal.floorA:this.pal.floorB );
+  if(opt.type==='ice')color=opt.color!==undefined?opt.color:ICE_COL;
+  if(opt.type==='honey')color=opt.color!==undefined?opt.color:HONEY_COL;
+  const r=this._staticBox(x,y-h/2,z,w,h,d,null,color,opt.type==='ice'?.85:undefined);
+  if(opt.type==='ice'||opt.type==='honey'){
+   this.zones.push({type:opt.type,minX:x-w/2,maxX:x+w/2,minY:y-.3,maxY:y+1.4,minZ:z-d/2,maxZ:z+d/2});
+  }
+  return r;
+ }
+ wall(x,y,z,w,h,d,color){return this._staticBox(x,y+h/2,z,w,h,d,null,color!==undefined?color:this.pal.kerb);}
+ tbox(x,y,z,w,h,d,rx,rz,color){ // 傾いた箱（坂・バンク用）x,y,z=中心
+  const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,0,rz));
+  return this._staticBox(x,y,z,w,h,d,q,color!==undefined?color:this.pal.floorA);
+ }
+ ramp(x,yTop,z,w,len,rise,opt){ // z から z-len へ。far端が yTop+rise
+  opt=opt||{};const t=.8,a=Math.atan2(rise,len),L=Math.sqrt(len*len+rise*rise);
+  const cy=yTop+rise/2-t/2*Math.cos(a);
+  const r=this.tbox(x,cy,z-len/2,w,t,L,a,0,opt.color!==undefined?opt.color:this.pal.floorB);
+  return r;
+ }
+ bank(x,y,z,len,side,color){ // ハーフパイプの壁
+  return this.tbox(x,y+.45,z,1.7,.5,len,0,side*-.62,color!==undefined?color:this.pal.kerb);
+ }
+ boost(x,y,z,w,d,dx,dz,power){ // 加速パッド
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,.1,d),this._mat(BOOST_COL));
+  mesh.position.set(x,y+.06,z);this.group.add(mesh);
+  const ar=new THREE.Mesh(new THREE.ConeGeometry(.35,.8,4),this._mat(0xffffff));
+  ar.position.set(x,y+.18,z);ar.rotation.x=dz<0?-Math.PI/2:(dz>0?Math.PI/2:0);
+  if(dx)ar.rotation.z=dx>0?-Math.PI/2:Math.PI/2;
+  this.group.add(ar);
+  this.zones.push({type:'boost',minX:x-w/2,maxX:x+w/2,minY:y-.3,maxY:y+1.2,minZ:z-d/2,maxZ:z+d/2,dx,dz,power});
+ }
+ mover(x,y,z,w,h,d,axis,range,speed,phase,opt){ // 動く床（キネマティック）
+  opt=opt||{};
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),this._mat(opt.color!==undefined?opt.color:this.pal.gimmick));
+  mesh.receiveShadow=true;this.group.add(mesh);
+  const body=new CANNON.Body({mass:0,type:CANNON.Body.KINEMATIC,shape:new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2))});
+  const base=new CANNON.Vec3(x,y-h/2,z);
+  body.position.copy(base);mesh.position.set(base.x,base.y,base.z);
+  this.bodies.push(body);
+  this.movers.push({mesh,body,base,axis,range,speed,phase:phase||0});
+ }
+ spinner(x,y,z,r,speed){ // 回転円盤
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.5,24),this._mat(this.pal.gimmick));
+  mesh.receiveShadow=true;this.group.add(mesh);
+  const stripe=new THREE.Mesh(new THREE.BoxGeometry(r*1.9,.06,.3),this._mat(0xffffff));
+  stripe.position.y=.29;mesh.add(stripe);
+  const body=new CANNON.Body({mass:0,type:CANNON.Body.KINEMATIC});
+  const q=new CANNON.Quaternion();q.setFromAxisAngle(new CANNON.Vec3(1,0,0),-Math.PI/2);
+  body.addShape(new CANNON.Cylinder(r,r,.5,16),new CANNON.Vec3(),q);
+  body.position.set(x,y-.25,z);
+  body.angularVelocity.set(0,speed,0);
+  mesh.position.set(x,y-.25,z);
+  this.bodies.push(body);
+  this.spinners.push({mesh,body});
+ }
+ seesaw(x,y,z,w,len,amp,speed){ // シーソー
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,.4,len),this._mat(this.pal.gimmick));
+  mesh.receiveShadow=true;this.group.add(mesh);
+  const body=new CANNON.Body({mass:0,type:CANNON.Body.KINEMATIC,shape:new CANNON.Box(new CANNON.Vec3(w/2,.2,len/2))});
+  body.position.set(x,y-.2,z);mesh.position.set(x,y-.2,z);
+  this.bodies.push(body);
+  this.seesaws.push({mesh,body,amp:amp||.22,speed:speed||1.2,axis:new CANNON.Vec3(1,0,0)});
+ }
+ fan(x,y,z,dx,dz,w,d,strength){ // 扇風機の風
+  const g=new THREE.Group();
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,1.1,8),this._mat(0x8d93a3));
+  pole.position.y=.55;g.add(pole);
+  const head=new THREE.Group();head.position.y=1.15;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.42,.06,8,18),this._mat(0xffffff));head.add(ring);
+  const blades=new THREE.Group();
+  for(let i=0;i<3;i++){const bl=new THREE.Mesh(new THREE.BoxGeometry(.72,.14,.04),this._mat(0x7ec8c3));
+   bl.rotation.z=i*Math.PI*2/3;blades.add(bl);}
+  head.add(blades);
+  head.lookAt(new THREE.Vector3(dx,0,dz).multiplyScalar(10).add(new THREE.Vector3(0,1.15,0)));
+  g.add(head);g.position.set(x,y,z);this.group.add(g);
+  this.fans.push({blades,zone:{minX:x-(dx?0:w/2)+(dx>0?0:dx<0?-w:0),maxX:x+(dx?0:w/2)+(dx>0?w:0),
+   minY:y-.3,maxY:y+2.2,minZ:z-(dz?0:d/2)+(dz>0?0:dz<0?-d:0),maxZ:z+(dz?0:d/2)+(dz>0?d:0),dx,dz,strength}});
+ }
+ coin(x,y,z){ // 肉球コイン
+  const m=new THREE.Mesh(new THREE.TorusGeometry(.24,.09,8,16),this._mat(0xf5b942));
+  m.position.set(x,y+.55,z);this.group.add(m);
+  this.coins.push({mesh:m,x,y:y+.55,z,val:1,taken:false});
+ }
+ coinLine(x,z0,z1,n,y){for(let i=0;i<n;i++)this.coin(x,y||0,z0+(z1-z0)*i/(n-1));}
+ niboshi(x,y,z){ // にぼし（3枚ぶん）
+  const g=new THREE.Group();
+  const bodyM=new THREE.Mesh(new THREE.ConeGeometry(.16,.62,6),this._mat(0x9fb4c7));
+  bodyM.rotation.z=Math.PI/2;g.add(bodyM);
+  const tail=new THREE.Mesh(new THREE.ConeGeometry(.12,.22,4),this._mat(0x7f94a7));
+  tail.position.x=.36;tail.rotation.z=-Math.PI/2;g.add(tail);
+  g.position.set(x,y+.6,z);this.group.add(g);
+  this.coins.push({mesh:g,x,y:y+.6,z,val:3,taken:false});
+ }
+ checkpoint(x,y,z){ // チェックポイント（肉球ポール）
+  const g=new THREE.Group();
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,1.3,8),this._mat(0xd9c3ad));
+  pole.position.y=.65;g.add(pole);
+  const orb=new THREE.Mesh(new THREE.SphereGeometry(.22,10,10),this._mat(0xcccccc));
+  orb.position.y=1.35;g.add(orb);
+  g.position.set(x,y,z);this.group.add(g);
+  this.checkpoints.push({x,y,z,orb,active:false});
+ }
+ goalAt(x,y,z){ // ふかふか猫ベッド
+  const g=new THREE.Group();
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.3,.55,18),this._mat(0xe0685e));
+  base.position.y=.28;g.add(base);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(1.02,.28,10,20),this._mat(0xf2917f));
+  rim.rotation.x=Math.PI/2;rim.position.y=.62;g.add(rim);
+  const cushion=new THREE.Mesh(new THREE.CylinderGeometry(.85,.85,.2,16),this._mat(0xfff3e4));
+  cushion.position.y=.5;g.add(cushion);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(1.5,.05,8,32),
+   new THREE.MeshBasicMaterial({color:0xffe28f,transparent:true,opacity:.8}));
+  ring.rotation.x=Math.PI/2;ring.position.y=.4;g.add(ring);
+  g.position.set(x,y,z);this.group.add(g);
+  const body=new CANNON.Body({mass:0});
+  const q=new CANNON.Quaternion();q.setFromAxisAngle(new CANNON.Vec3(1,0,0),-Math.PI/2);
+  body.addShape(new CANNON.Cylinder(1.15,1.3,.55,10),new CANNON.Vec3(),q);
+  body.position.set(x,y+.28,z);this.bodies.push(body);
+  this.goalPos=new THREE.Vector3(x,y+.8,z);this.goalRing=ring;
+ }
+ start(x,y,z){this.startPos.set(x,y,z);}
+ decorMoon(x,y,z){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(2.2,16,16),
+   new THREE.MeshBasicMaterial({color:0xfff1b8}));
+  m.position.set(x,y,z);this.group.add(m);
+ }
+}
+
+/* ---------- ステージ定義 ---------- */
+const STAGES=[
+ {name:'1. おうちの床',bgm:'s1',par:45,hint:'スマホを傾けてころがそう',
+  sky:0xfff1dd,night:false,
+  pal:{floorA:0xe9c9a0,floorB:0xdfb98c,kerb:0xc99a68,gimmick:0x7ec8c3},
+  build(b){
+   b.start(0,1.2,2);
+   b.box(0,0,-4,4,1,16);
+   b.wall(-2.15,0,-4,.3,.55,16);b.wall(2.15,0,-4,.3,.55,16);
+   b.coinLine(0,-1,-9,4);
+   b.box(-3,0,-13.5,10.5,1,4);
+   b.wall(-3,0,-15.65,10.5,.55,.3);
+   b.coin(-2,0,-13.5);b.coin(-4.5,0,-13.5);
+   b.checkpoint(-6.5,0,-12.2);
+   b.box(-7,0,-19.5,4,1,12);
+   b.wall(-9.15,0,-19.5,.3,.55,12);b.wall(-4.85,0,-19.5,.3,.55,12);
+   b.coinLine(-7,-17,-21,3);
+   b.niboshi(-7,0,-23);
+   b.goalAt(-7,0,-24.2);
+  }},
+ {name:'2. リビングの家具',bgm:'s2',par:50,hint:'上にシュッと振ってジャンプ！',
+  sky:0xffe9ef,night:false,
+  pal:{floorA:0xf2b8c6,floorB:0xb8d8f2,kerb:0xe08aa6,gimmick:0x9ad0a0},
+  build(b){
+   b.start(0,1.2,2);
+   b.box(0,0,-2,3.5,1,10);
+   b.coinLine(0,0,-5,3);
+   b.box(0,.7,-8.8,3.5,1.7,3);       // 段差（のぼれる）
+   b.box(0,1.4,-12.2,3.5,2.4,3.2);
+   b.coin(0,1.4,-12.2);
+   b.box(0,1.4,-16.8,3.5,2.4,3.2);   // すき間ジャンプ（1.4）
+   b.checkpoint(0,1.4,-16.8);
+   b.box(0,1.4,-20.8,3.5,2.4,4);
+   b.coin(0,1.4,-20);
+   b.ramp(0,1.4,-22.8,3.5,6,-1.4);
+   b.box(0,0,-32,4.5,1,7);
+   b.niboshi(0,0,-30);
+   b.coinLine(0,-29,-31,2);
+   b.goalAt(0,0,-33.6);
+  }},
+ {name:'3. お庭の小道',bgm:'s3',par:55,hint:'ゆるいカーブと坂をたのしんで',
+  sky:0xe6f7e0,night:false,
+  pal:{floorA:0xb9dda1,floorB:0xa7cf8e,kerb:0x8fbf74,gimmick:0xf2d8a7},
+  build(b){
+   b.start(0,1.2,2);
+   b.box(0,0,-3,3,1,12);
+   b.coinLine(0,-1,-7,3);
+   b.box(3.5,0,-10.5,10,1,3);
+   b.coin(2,0,-10.5);b.coin(5,0,-10.5);
+   b.box(8.5,0,-14,3,1,10);
+   b.wall(10.05,0,-14,.3,.5,10);
+   b.coinLine(8.5,-12,-17,3);
+   b.ramp(8.5,0,-19,3,5,1.5);
+   b.box(8.5,1.5,-26,3,1,4);
+   b.checkpoint(8.5,1.5,-26);
+   b.niboshi(8.5,1.5,-27);
+   b.box(3.75,1.5,-29.5,12.5,1,3);
+   b.coin(4,1.5,-29.5);b.coin(1,1.5,-29.5);
+   b.ramp(-1,1.5,-31,3,5,-1.5);
+   b.box(-1,0,-38.5,4,1,5);
+   b.coin(-1,0,-37);
+   b.goalAt(-1,0,-39.6);
+  }},
+ {name:'4. キッチンの棚',bgm:'s4',par:60,hint:'動く床とシーソーはタイミング！',
+  sky:0xfff6e0,night:false,
+  pal:{floorA:0xf2d8a7,floorB:0xe8c68f,kerb:0xd9ae6e,gimmick:0x7ec8c3},
+  build(b){
+   b.start(0,1.2,2);
+   b.box(0,0,-3,3,1,10);
+   b.coinLine(0,-1,-6,3);
+   b.mover(0,0,-10.5,2.6,.6,2.6,'x',2.2,1.2,0);   // 動く床
+   b.coin(0,0,-10.5);
+   b.box(0,0,-15,3,1,4);
+   b.checkpoint(0,0,-14);
+   b.seesaw(0,0,-20.3,3,5.8,.24,1.1);             // シーソー
+   b.coin(0,.3,-20.3);
+   b.box(0,0,-25.7,3,1,5);
+   b.coin(0,0,-24.5);
+   b.mover(0,1,-31,2.6,.6,2.6,'y',1,.9,0);        // 上下する床
+   b.box(0,2,-35,3,3,5);
+   b.checkpoint(0,2,-34);
+   b.niboshi(0,2,-35.5);
+   b.goalAt(0,2,-36.4);
+  }},
+ {name:'5. 屋根の上',bgm:'s5',par:55,hint:'ハーフパイプで加速して駆けぬけろ！',
+  sky:0xffd9a0,night:false,
+  pal:{floorA:0xd98a74,floorB:0xc97a64,kerb:0xa95a48,gimmick:0x7ec8c3},
+  build(b){
+   b.start(0,7.2,2);
+   b.box(0,6,0,4,1,6);
+   b.ramp(0,6,-3,4,8,-2.5);
+   b.box(0,3.5,-17.5,5.5,1,13);                    // ハーフパイプ
+   b.bank(-2.9,3.5,-17.5,13,-1);
+   b.bank(2.9,3.5,-17.5,13,1);
+   b.boost(0,3.5,-13.5,3,2.4,0,-1,13);
+   b.boost(0,3.5,-19.5,3,2.4,0,-1,13);
+   b.coinLine(0,-12.5,-22,5,3.5);
+   b.checkpoint(1.6,3.5,-23);
+   b.ramp(0,3.5,-24,4.5,7,-2);
+   b.box(0,1.5,-32.6,4.5,1,3.2);
+   b.coin(0,1.5,-32.6);
+   b.box(0,1.2,-37.6,4.5,1,3.6);                  // すき間ジャンプ
+   b.niboshi(0,1.2,-37.6);
+   b.ramp(0,1.2,-39.4,4.5,5,-1.2);
+   b.box(0,0,-47,5.5,1,6);
+   b.goalAt(0,0,-48.4);
+  }},
+ {name:'6. 雨の路地',bgm:'s6',par:60,hint:'ぬれた床はすべる…慎重ににゃ',
+  sky:0x9fb2c8,night:false,
+  pal:{floorA:0x8f9db3,floorB:0x7f8da3,kerb:0x6d7a90,gimmick:0x7ec8c3},
+  build(b){
+   b.start(0,1.2,2);
+   b.box(0,0,-3,3.2,1,10,{type:'ice'});           // ぬれた床＝すべる
+   b.wall(-1.75,0,-3,.3,.5,10);b.wall(1.75,0,-3,.3,.5,10);
+   b.coinLine(0,-1,-6,3);
+   b.box(0,0,-11,3.2,1,4,{type:'ice'});           // すき間ジャンプ
+   b.checkpoint(0,0,-11.6);
+   b.box(-3.5,0,-15,10.4,1,3,{type:'ice'});
+   b.wall(-3.5,0,-16.6,10.4,.5,.3);
+   b.coin(-3,0,-15);b.coin(-6,0,-15);
+   b.box(-7,0,-20.5,3.2,1,8,{type:'ice'});
+   b.wall(-8.75,0,-20.5,.3,.5,8);b.wall(-5.25,0,-20.5,.3,.5,8);
+   b.coinLine(-7,-18,-23,3);
+   b.box(-7,0,-28.2,3.2,1,4);                     // すき間ジャンプ2
+   b.checkpoint(-7,0,-28.2);
+   b.niboshi(-7,0,-29);
+   b.box(-7,0,-34,4,1,7,{type:'ice'});
+   b.coin(-7,0,-32.5);
+   b.goalAt(-7,0,-35.6);
+  }},
+ {name:'7. 夜の街',bgm:'s7',par:65,hint:'回る円盤と風におされないで！',
+  sky:0x2e2a4a,night:true,
+  pal:{floorA:0x6b5b8f,floorB:0x5d4f80,kerb:0xff7edb,gimmick:0x49c8d8},
+  build(b){
+   b.start(0,1.2,2);
+   b.box(0,0,-3,3,1,10);
+   b.coinLine(0,-1,-6,3);
+   b.spinner(0,0,-11,2.3,1.6);                    // 回転円盤
+   b.coin(0,0,-11);
+   b.box(0,0,-16.3,3,1,5);
+   b.checkpoint(0,0,-16);
+   b.box(0,0,-24,4,1,10);                         // 扇風機の風の通り
+   b.wall(-2.15,0,-24,.3,.7,10);b.wall(2.15,0,-24,.3,.7,10);
+   b.fan(-3,0,-21.5,1,0,4.5,3,4.5);
+   b.fan(3,0,-26.5,-1,0,4.5,3,4.5);
+   b.coinLine(0,-20.5,-27.5,4);
+   b.spinner(0,0,-32,2.4,-2);
+   b.niboshi(0,0,-32);
+   b.box(0,0,-37.4,4,1,5);
+   b.checkpoint(0,0,-36.4);
+   b.box(0,0,-42,3,1,4,{type:'honey'});           // はちみつでスピード調整
+   b.coin(0,0,-42);
+   b.box(0,0,-47.8,4.5,1,4);                      // すき間ジャンプ
+   b.goalAt(0,0,-48.8);
+  }},
+ {name:'8. 遊園地',bgm:'s8',par:70,hint:'大ジャンプ！ギミックのフルコース',
+  sky:0xffeff7,night:false,
+  pal:{floorA:0xf7c8e0,floorB:0xc8e8f7,kerb:0xf59ec2,gimmick:0xffb75e},
+  build(b){
+   b.start(0,1.2,2);
+   b.box(0,0,-3,3.5,1,10);
+   b.coinLine(0,-1,-6,3);
+   b.seesaw(0,0,-11,3,5.6,.26,1.3);
+   b.coin(0,.3,-11);
+   b.box(0,0,-16.5,3.5,1,5);
+   b.checkpoint(0,0,-15.5);
+   b.spinner(0,0,-22,2.5,2.4);
+   b.coin(1.2,0,-22);b.coin(-1.2,0,-22);
+   b.box(0,0,-27.6,3.5,1,5);
+   b.mover(0,0,-32.7,2.6,.6,2.6,'x',2.5,1.5,0);
+   b.coin(0,0,-32.7);
+   b.box(0,0,-37.4,3.5,1,4);
+   b.checkpoint(0,0,-36.6);
+   b.boost(0,0,-38.6,3,2,0,-1,15);                // 大ジャンプ！
+   b.ramp(0,0,-39.4,3.5,3,1.1);
+   b.coin(0,1.6,-44);b.coin(0,1.9,-45.5);b.coin(0,1.6,-47);
+   b.box(0,0,-50.5,5.5,1,6,{type:'honey'});       // ふかふか着地
+   b.niboshi(0,0,-49);
+   b.goalAt(0,0,-52);
+  }},
+ {name:'9. 雲の上',bgm:'s9',par:75,hint:'ほそ〜い足場…おちついて',
+  sky:0xcfe8ff,night:false,
+  pal:{floorA:0xffffff,floorB:0xf0f6ff,kerb:0xd8e8ff,gimmick:0xbfe4f7},
+  build(b){
+   b.start(0,1.2,2);
+   b.box(0,0,-2,2.5,1,8);
+   b.coinLine(0,0,-4,3);
+   b.box(0,0,-10,1.15,1,8);                       // 細い一本橋
+   b.coin(0,0,-10);
+   b.box(0,0,-16.5,3,1,4,{type:'honey',color:0xfff0c0}); // ふわふわ雲
+   b.checkpoint(0,0,-16.5);
+   b.box(3.5,0,-19.4,8.2,1,1.2);                  // 横の細道
+   b.coin(3.5,0,-19.4);
+   b.box(7,0,-24.5,1.2,1,9.4);
+   b.coinLine(7,-21,-28,3);
+   b.box(7,0,-31,3,1,4,{type:'honey',color:0xfff0c0});
+   b.checkpoint(7,0,-31);
+   b.niboshi(7,0,-31.8);
+   b.box(7,0,-36.4,1.3,1,3);                      // すき間ジャンプ
+   b.box(7,0,-40.5,1.3,1,6);
+   b.coin(7,0,-40);
+   b.box(7,0,-46,4,1,5);
+   b.goalAt(7,0,-47.4);
+  }},
+ {name:'10. 月夜のゴール',bgm:'s10',par:90,hint:'総合力をためすラストコース！',
+  sky:0x1f2440,night:true,
+  pal:{floorA:0x5a6390,floorB:0x4d5580,kerb:0x8f98c8,gimmick:0x49c8d8},
+  build(b){
+   b.start(0,1.2,2);
+   b.decorMoon(6,14,-70);
+   b.box(0,0,-3,3.5,1,10);
+   b.coinLine(0,-1,-6,3);
+   b.box(0,0,-12,3.2,1,8,{type:'ice'});           // 氷ゾーン
+   b.wall(-1.75,0,-12,.3,.5,8);b.wall(1.75,0,-12,.3,.5,8);
+   b.coinLine(0,-10,-14,3);
+   b.checkpoint(0,0,-15.2);
+   b.spinner(0,0,-19.5,2.3,2.6);
+   b.coin(0,0,-19.5);
+   b.box(0,0,-24.5,3.2,1,5);
+   b.box(0,0,-30.5,4,1,7);                        // 風の通り
+   b.wall(-2.15,0,-30.5,.3,.7,7);b.wall(2.15,0,-30.5,.3,.7,7);
+   b.fan(-3,0,-29,1,0,4.5,3,5);
+   b.fan(3,0,-32,-1,0,4.5,3,5);
+   b.coinLine(0,-28,-33,3);
+   b.checkpoint(0,0,-33.4);
+   b.mover(0,0,-36.5,2.4,.6,2.4,'x',2.2,1.7,0);
+   b.box(0,0,-40.5,3.2,1,5);
+   b.seesaw(0,0,-45.6,3,5,.24,1.4);
+   b.coin(0,.3,-45.6);
+   b.box(0,0,-50.5,3.2,1,5);
+   b.checkpoint(0,0,-49.5);
+   b.box(0,0,-55,3,1,4,{type:'honey'});
+   b.ramp(0,0,-57,3.5,6,2);                       // 月へのぼる
+   b.box(0,2,-64.5,3.5,1,3);
+   b.coin(0,2,-64.5);
+   b.ramp(0,2,-66,3.5,6,2);
+   b.box(0,4,-74.5,5.5,1,6);
+   b.coinLine(0,-72.5,-76,3,4);
+   b.niboshi(1.5,4,-74.5);
+   b.goalAt(0,4,-76);
+  }}
+];
+const TUTORIAL_STAGE={name:'チュートリアル',bgm:'s1',par:999,hint:'',
+ sky:0xfff1dd,night:false,
+ pal:{floorA:0xe9c9a0,floorB:0xdfb98c,kerb:0xc99a68,gimmick:0x7ec8c3},
+ build(b){
+  b.start(0,1.2,3);
+  b.box(0,0,-1,4.5,1,14);
+  b.wall(-2.4,0,-1,.3,.6,14);b.wall(2.4,0,-1,.3,.6,14);
+  b.coin(0,0,-1);b.coin(0,0,-3);
+  b.goalAt(0,0,-6.5);
+ }};
+
+/* =====================================================================
+   6. ゲーム進行・ループ・ルール（タイム/ランク/ミス/実績）
+===================================================================== */
+const G={
+ state:'menu',stageIdx:0,stage:null,def:null,isTutorial:false,char:null,
+ time:0,misses:0,coinsVal:0,coinsTotal:0,
+ checkpoint:new THREE.Vector3(),grounded:false,prevGrounded:false,coyote:0,
+ didJump:false,squash:1,boostCd:0,elapsedTotal:0
+};
+function fmtTime(t){const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1);}
+
+function destroyStage(){
+ if(!G.stage)return;
+ scene.remove(G.stage.group);
+ for(const bd of G.stage.bodies)world.removeBody(bd);
+ G.stage=null;
+}
+function resetBallTo(p){
+ ballBody.position.set(p.x,p.y,p.z);
+ ballBody.velocity.set(0,0,0);ballBody.angularVelocity.set(0,0,0);
+ ballBody.quaternion.set(0,0,0,1);
+ ballGroup.position.set(p.x,p.y,p.z);
+}
+function loadStage(idx,tutorial){
+ destroyStage();
+ const def=tutorial?TUTORIAL_STAGE:STAGES[idx];
+ G.stageIdx=idx;G.isTutorial=!!tutorial;G.def=def;
+ const b=new StageBuilder(def.pal);
+ def.build(b);
+ scene.add(b.group);
+ for(const bd of b.bodies)world.addBody(bd);
+ G.stage=b;
+ scene.background=new THREE.Color(def.sky);
+ scene.fog=new THREE.Fog(def.sky,16,58);
+ hemiLight.intensity=def.night?.55:.85;
+ dirLight.intensity=def.night?.55:.85;
+ G.char=currentChar();
+ buildBall(G.char);
+ resetBallTo(b.startPos);
+ G.checkpoint.copy(b.startPos);
+ G.time=0;G.misses=0;G.coinsVal=0;G.boostCd=0;
+ G.coinsTotal=b.coins.reduce((s,c)=>s+c.val,0);
+ camera.position.set(b.startPos.x,b.startPos.y+5.4,b.startPos.z+6.8);
+ Input.calibrate();
+ AudioSys.playBgm(def.bgm);
+ G.state='play';
+ UI.showHUD(def);
+ if(!tutorial)flash('スタート！');
+}
+function checkGrounded(){
+ for(const c of world.contacts){
+  let ny=null;
+  if(c.bi===ballBody||c.bj===ballBody)ny=Math.abs(c.ni.y);
+  if(ny!==null&&ny>.5)return true;
+ }
+ return false;
+}
+function doJump(){
+ ballBody.velocity.y=8.4*G.char.jump;
+ AudioSys.sfxJump(G.char.pitch);
+ G.squash=1.35; // ストレッチ
+ G.didJump=true;
+ Particles.spawn(ballBody.position.x,ballBody.position.y-ballR*.8,ballBody.position.z,6,0xd9c3ad,2,1.5,.25);
+}
+function miss(){
+ G.state='respawn';G.misses++;
+ AudioSys.sfxMeow(G.char.pitch,true); // にゃ〜…
+ $('fade').style.opacity=.9;
+ setTimeout(()=>{
+  resetBallTo(G.checkpoint);
+  $('fade').style.opacity=0;
+  if(G.state==='respawn')G.state='play';
+ },750);
+}
+function calcRank(t,pct,par){
+ if(pct>=100&&t<=par)return 'S';
+ if(pct>=80&&t<=par*1.4)return 'A';
+ if(pct>=50||t<=par*1.8)return 'B';
+ return 'C';
+}
+const RANK_ORDER={S:4,A:3,B:2,C:1};
+function stageClear(){
+ G.state='clear';
+ AudioSys.sfxFanfare();
+ AudioSys.sfxMeow(G.char.pitch,false); // にゃ〜！
+ AudioSys.setRoll(0,false);
+ if(G.isTutorial){UI.finishTutorial();return;}
+ const no=G.stageIdx+1;
+ const pct=G.coinsTotal?Math.round(G.coinsVal/G.coinsTotal*100):100;
+ const rank=calcRank(G.time,pct,G.def.par);
+ const prevUnlocked=CHARS.filter(charUnlocked).map(c=>c.id);
+ let newBest=false;
+ if(!SAVE.best[no]||G.time<SAVE.best[no]){SAVE.best[no]=G.time;newBest=true;} // ベストタイム保存
+ if(!SAVE.rank[no]||RANK_ORDER[rank]>RANK_ORDER[SAVE.rank[no]])SAVE.rank[no]=rank;
+ SAVE.cleared[no]=true;
+ SAVE.totalCoins+=G.coinsVal;
+ // 実績
+ const earned=[];
+ const grant=id=>{if(!SAVE.achv[id]){SAVE.achv[id]=true;earned.push(ACHV_DEF.find(a=>a.id===id).name);}};
+ grant('firstClear');
+ if(G.misses===0)grant('noMiss');
+ if(pct>=100&&G.coinsTotal>0)grant('allCoins');
+ if(STAGES.every((s,i)=>SAVE.rank[i+1]==='S'))grant('allS');
+ if(CHARS.slice(0,7).every(charUnlocked))grant('allChars');
+ save();
+ const nowUnlocked=CHARS.filter(charUnlocked).map(c=>c.id);
+ const newChars=nowUnlocked.filter(id=>!prevUnlocked.includes(id))
+  .map(id=>CHARS.find(c=>c.id===id).name);
+ UI.showClear(rank,pct,newBest,earned,newChars);
+}
+/* ---- メイン更新 ---- */
+function gameUpdate(dt){
+ const ch=G.char,bp=ballBody.position;
+ G.time+=dt;
+ // ゾーン判定
+ let controlMult=1,damp=ch.damp*.6,inIce=false,inHoney=false;
+ G.boostCd=Math.max(0,G.boostCd-dt);
+ for(const z of G.stage.zones){
+  if(bp.x<z.minX||bp.x>z.maxX||bp.y<z.minY||bp.y>z.maxY||bp.z<z.minZ||bp.z>z.maxZ)continue;
+  if(z.type==='ice'){controlMult=.55;damp=.02;inIce=true;}
+  else if(z.type==='honey'){controlMult=.8;damp=2.4;inHoney=true;}
+  else if(z.type==='boost'){
+   ballBody.velocity.x+=z.dx*z.power*dt*4;
+   ballBody.velocity.z+=z.dz*z.power*dt*4;
+   if(G.boostCd<=0){AudioSys.sfxBoost();G.boostCd=.8;}
+  }
+ }
+ ballBody.linearDamping=damp;
+ // 扇風機の風
+ for(const f of G.stage.fans){
+  f.blades.rotation.z+=dt*14;
+  const z=f.zone;
+  if(bp.x>=z.minX&&bp.x<=z.maxX&&bp.y>=z.minY&&bp.y<=z.maxY&&bp.z>=z.minZ&&bp.z<=z.maxZ){
+   ballBody.applyForce(new CANNON.Vec3(z.dx*z.strength*ch.mass,0,z.dz*z.strength*ch.mass),bp);
+  }
+ }
+ // 傾き→転がす力
+ const F=34*ch.force*ch.mass*controlMult;
+ ballBody.applyForce(new CANNON.Vec3(Input.tx*F,0,Input.tz*F),bp);
+ // 最高速をゆるく制限
+ const hv=Math.sqrt(ballBody.velocity.x**2+ballBody.velocity.z**2);
+ const vmax=12*ch.force;
+ if(hv>vmax){const k=vmax/hv;ballBody.velocity.x*=k;ballBody.velocity.z*=k;}
+ // 接地・ジャンプ
+ G.prevGrounded=G.grounded;
+ G.grounded=checkGrounded();
+ if(G.grounded)G.coyote=.14;else G.coyote=Math.max(0,G.coyote-dt);
+ const fallSpd=-ballBody.velocity.y;
+ if(Input.consumeJump()&&(G.grounded||G.coyote>0)){doJump();G.coyote=0;}
+ if(!G.prevGrounded&&G.grounded&&fallSpd>-1){ // 着地
+  if(G.lastFall>5){
+   AudioSys.sfxLand(); // ぽふっ
+   G.squash=.62;
+   Particles.spawn(bp.x,bp.y-ballR*.8,bp.z,10,0xd9c3ad,2.6,2,.3); // 土煙
+  }
+ }
+ G.lastFall=fallSpd;
+ // 可動ギミック
+ const t=performance.now()/1000;
+ for(const m of G.stage.movers){
+  const off=Math.sin(t*m.speed+m.phase)*m.range;
+  const nx=m.base.x+(m.axis==='x'?off:0),ny=m.base.y+(m.axis==='y'?off:0),nz=m.base.z+(m.axis==='z'?off:0);
+  const c=Math.cos(t*m.speed+m.phase)*m.range*m.speed;
+  m.body.velocity.set(m.axis==='x'?c:0,m.axis==='y'?c:0,m.axis==='z'?c:0);
+  m.body.position.set(nx,ny,nz);
+  m.mesh.position.copy(m.body.position);
+ }
+ for(const s of G.stage.spinners){
+  s.mesh.position.copy(s.body.position);
+  s.mesh.quaternion.copy(s.body.quaternion);
+ }
+ for(const s of G.stage.seesaws){
+  const a=Math.sin(t*s.speed)*s.amp;
+  s.body.quaternion.setFromAxisAngle(s.axis,a);
+  s.body.angularVelocity.set(Math.cos(t*s.speed)*s.amp*s.speed,0,0);
+  s.mesh.position.copy(s.body.position);
+  s.mesh.quaternion.copy(s.body.quaternion);
+ }
+ // コイン・にぼし
+ for(const c of G.stage.coins){
+  if(c.taken)continue;
+  c.mesh.rotation.y+=dt*2.5;
+  const dx=bp.x-c.x,dy=bp.y-c.y,dz=bp.z-c.z;
+  if(dx*dx+dy*dy+dz*dz<.72){
+   c.taken=true;c.mesh.visible=false;G.coinsVal+=c.val;
+   if(c.val>1)AudioSys.sfxNiboshi();else AudioSys.sfxCoin(); // チャリン♪
+   Particles.spawn(c.x,c.y,c.z,8,0xffe28f,2.2,2.4,.28);
+   UI.updateCoins();
+  }
+ }
+ // チェックポイント
+ for(const cp of G.stage.checkpoints){
+  if(cp.active)continue;
+  const dx=bp.x-cp.x,dz=bp.z-cp.z,dy=bp.y-cp.y;
+  if(dx*dx+dz*dz<1.8&&Math.abs(dy)<2){
+   cp.active=true;cp.orb.material.color.set(0xf5b942);
+   G.checkpoint.set(cp.x,cp.y+1.2,cp.z);
+   AudioSys.sfxCheckpoint();
+   flash('チェックポイント！',900);
+  }
+ }
+ // ゴール（猫ベッド）
+ const gp=G.stage.goalPos;
+ if(gp){
+  const dx=bp.x-gp.x,dz=bp.z-gp.z,dy=bp.y-gp.y;
+  if(dx*dx+dz*dz<3.4&&dy>-1.2&&dy<2.2){stageClear();return;}
+ }
+ // 落下
+ if(bp.y<G.stage.fallY){miss();return;}
+ // スピード土煙・転がり音
+ if(G.grounded&&hv>7&&Math.random()<dt*8)
+  Particles.spawn(bp.x,bp.y-ballR*.7,bp.z,2,0xe8dcc8,1.5,1,.2);
+ AudioSys.setRoll(hv,G.grounded);
+ UI.updateTime();
+ Tuto.update();
+}
+function postPhysics(dt){
+ ballGroup.position.copy(ballBody.position);
+ ballMesh.quaternion.copy(ballBody.quaternion);
+ G.squash=lerp(G.squash,1,Math.min(1,dt*8)); // スクワッシュ＆ストレッチ復元
+ ballGroup.scale.set(2-G.squash>0?Math.sqrt(1/G.squash):1,G.squash,Math.sqrt(1/G.squash));
+ updateCamera(dt);
+}
+function updateCamera(dt){
+ const bp=ballBody.position;
+ const k=1-Math.pow(.001,dt);
+ camera.position.x=lerp(camera.position.x,bp.x,k);
+ camera.position.y=lerp(camera.position.y,bp.y+5.4,k);
+ camera.position.z=lerp(camera.position.z,bp.z+6.8,k);
+ camera.lookAt(bp.x+ballBody.velocity.x*.18,bp.y+.4,bp.z+ballBody.velocity.z*.18-1.2);
+ camera.rotation.z+=-Input.tx*.05; // 傾け演出
+ dirLight.position.set(bp.x+6,bp.y+14,bp.z+6);
+ dirLight.target.position.set(bp.x,bp.y,bp.z);
+}
+/* ---- メインループ ---- */
+let lastT=performance.now();
+function loop(){
+ requestAnimationFrame(loop);
+ const now=performance.now();
+ const dt=Math.min((now-lastT)/1000,.05);
+ lastT=now;
+ Input.update(dt);
+ if(G.state==='play'&&G.stage){
+  gameUpdate(dt);
+  if(G.state==='play'||G.state==='respawn'){
+   world.step(1/60,dt,3);
+   postPhysics(dt);
+  }
+ }
+ Particles.update(dt);
+ if(G.stage&&G.stage.goalRing){
+  G.stage.goalRing.rotation.z+=dt;
+  const s=1+Math.sin(now*.004)*.08;G.stage.goalRing.scale.set(s,s,1);
+ }
+ renderer.render(scene,camera);
+}
+
+/* =====================================================================
+   7. UI・チュートリアル・起動
+===================================================================== */
+let flashTimer=null;
+function flash(msg,dur){
+ if(!msg)return;
+ const f=$('flash');f.textContent=msg;f.style.opacity=1;
+ clearTimeout(flashTimer);
+ flashTimer=setTimeout(()=>{f.style.opacity=0;},dur||1100);
+}
+let toastQ=[],toastBusy=false;
+function toast(msg){
+ toastQ.push(msg);
+ if(!toastBusy)nextToast();
+}
+function nextToast(){
+ if(!toastQ.length){toastBusy=false;return;}
+ toastBusy=true;
+ const t=$('toast');t.textContent=toastQ.shift();t.classList.add('show');
+ setTimeout(()=>{t.classList.remove('show');setTimeout(nextToast,400);},2200);
+}
+
+/* ---- チュートリアル ---- */
+const Tuto={
+ active:false,step:0,startPos:null,
+ begin(){
+  this.active=true;this.step=1;
+  this.startPos=new THREE.Vector3().copy(G.stage.startPos);
+  this.banner('① スマホをかたむけて<br>ころがしてみよう！','PCの人は 矢印キー / WASD');
+ },
+ banner(html,sub){
+  const b=$('tutoBanner');
+  b.innerHTML=html+(sub?'<small>'+sub+'</small>':'');
+  b.classList.add('show');
+ },
+ update(){
+  if(!this.active||G.state!=='play')return;
+  if(this.step===1){
+   const d=ballBody.position.distanceTo(this.startPos);
+   if(d>1){this.step=2;AudioSys.sfxCheckpoint();
+    this.banner('すごい！ ② 上にシュッと振ると<br>ジャンプ！','PCの人は スペースキー');}
+  }else if(this.step===2){
+   if(G.didJump){G.didJump=false;this.step=3;AudioSys.sfxCheckpoint();
+    this.banner('その調子！ ③ コインを集めて<br>ゴールの猫ベッドへ！','');}
+  }
+ },
+ finish(){
+  this.active=false;this.step=0;
+  $('tutoBanner').classList.remove('show');
+ }
+};
+
+/* ---- UI ---- */
+const UI={
+ screens:['scrTitle','scrPerm','scrSelect','scrSettings','scrPause','scrClear'],
+ show(id){
+  for(const s of this.screens)$(s).classList.toggle('show',s===id);
+  $('hud').classList.toggle('show',!id);
+ },
+ showHUD(def){
+  this.show(null);
+  $('hudStage').textContent=def.name;
+  $('hudHint').textContent=def.hint;
+  $('hudHint').style.display=def.hint?'block':'none';
+  this.updateCoins();this.updateTime();
+ },
+ updateTime(){$('hudTime').textContent=fmtTime(G.time);},
+ updateCoins(){$('hudCoins').textContent='🐾 '+G.coinsVal+'/'+G.coinsTotal;},
+ /* ステージセレクト描画 */
+ renderSelect(){
+  const grid=$('stageGrid');grid.innerHTML='';
+  STAGES.forEach((s,i)=>{
+   const no=i+1;
+   const unlocked=i===0||SAVE.cleared[i];
+   const div=document.createElement('div');
+   div.className='stageCard'+(unlocked?'':' lock');
+   const rk=SAVE.rank[no];
+   div.innerHTML='<div class="no">STAGE '+no+'</div><div class="nm">'+(unlocked?s.name.replace(/^\d+\.\s*/,''):'？？？')+'</div>'+
+    '<div class="bt">'+(SAVE.best[no]?'ベスト '+fmtTime(SAVE.best[no]):(unlocked?'未クリア':'🔒 前のステージをクリア'))+'</div>'+
+    (rk?'<div class="rankBadge rank-'+rk+'">'+rk+'</div>':'');
+   if(unlocked)div.onclick=()=>{AudioSys.sfxClick();loadStage(i,false);};
+   grid.appendChild(div);
+  });
+  const row=$('charRow');row.innerHTML='';
+  CHARS.forEach(ch=>{
+   const ok=charUnlocked(ch);
+   const div=document.createElement('div');
+   div.className='charCard'+(ok?'':' lock')+(SAVE.charId===ch.id?' sel':'');
+   const unlockTxt=ch.unlock==='achv'?'全実績で解放':'ステージ'+ch.unlock+'クリアで解放';
+   div.innerHTML='<div class="charFace" style="background:url('+charFaceDataURL(ch)+') center/cover"></div>'+
+    '<div class="charName">'+(ok?ch.name:'？？？')+'</div>'+
+    '<div class="charDesc">'+(ok?ch.fur+'<br>'+ch.desc:unlockTxt)+'</div>';
+   if(ok)div.onclick=()=>{SAVE.charId=ch.id;save();AudioSys.sfxMeow(ch.pitch,false);this.renderSelect();};
+   row.appendChild(div);
+  });
+  const arow=$('accRow');arow.innerHTML='';
+  ACCESSORIES.forEach(a=>{
+   const ok=SAVE.totalCoins>=a.need;
+   const div=document.createElement('div');
+   div.className='accCard'+(ok?'':' lock')+(SAVE.acc===a.id?' sel':'');
+   div.textContent=a.name+(ok?'':'（🐾'+a.need+'）');
+   if(ok)div.onclick=()=>{SAVE.acc=a.id;save();AudioSys.sfxClick();this.renderSelect();};
+   arow.appendChild(div);
+  });
+ },
+ renderAchv(){
+  $('achvList').innerHTML=ACHV_DEF.map(a=>
+   (SAVE.achv[a.id]?'🏅 ':'⬜ ')+'<b>'+a.name+'</b> — '+a.desc).join('<br>')+
+   '<br>🐾 あつめた肉球コイン合計: <b>'+SAVE.totalCoins+'</b>';
+ },
+ showClear(rank,pct,newBest,earnedAchv,newChars){
+  const el=$('clearRank');el.textContent=rank;el.className='rank-'+rank;
+  $('clearStats').innerHTML=
+   'タイム: <b>'+fmtTime(G.time)+'</b>'+(newBest?' ✨ベスト更新！':'')+'<br>'+
+   'コイン: <b>'+G.coinsVal+'/'+G.coinsTotal+'</b>（'+pct+'%）<br>'+
+   'ミス: <b>'+G.misses+'</b>回'+
+   (rank!=='S'?'<br><small>全コイン＋'+G.def.par+'秒以内クリアでSランク！</small>':'');
+  $('btnNext').style.display=(G.stageIdx<STAGES.length-1)?'':'none';
+  this.show('scrClear');
+  earnedAchv.forEach(n=>toast('🏅 実績解除: '+n));
+  newChars.forEach(n=>toast('🐱 新キャラ解放: '+n+'！'));
+ },
+ finishTutorial(){
+  Tuto.finish();
+  SAVE.tutorialDone=true;save();
+  destroyStage();
+  G.state='menu';
+  AudioSys.playBgm('menu');
+  this.renderSelect();this.show('scrSelect');
+  toast('チュートリアル完了！すきなステージへ🐾');
+ },
+ togglePause(){
+  if(G.state==='play'){
+   G.state='pause';
+   $('rngSensP').value=SAVE.sens;
+   this.show('scrPause');
+  }else if(G.state==='pause'){
+   G.state='play';this.show(null);this.showHUD(G.def);
+  }
+ },
+ async proceedFromTitle(){
+  AudioSys.init();AudioSys.resume();
+  if(Input.needsPermission()&&!Input.granted){this.show('scrPerm');return;}
+  Input.attach(); // Android は許可不要でそのまま開始
+  this.afterPermission();
+ },
+ afterPermission(){
+  if(SAVE.tutorialDone){AudioSys.playBgm('menu');this.renderSelect();this.show('scrSelect');}
+  else loadStage(0,true),Tuto.begin();
+ },
+ init(){
+  const click=()=>{AudioSys.init();AudioSys.resume();AudioSys.sfxClick();};
+  $('btnStart').onclick=()=>{click();this.proceedFromTitle();};
+  $('btnGoSelect').onclick=()=>{click();
+   if(Input.needsPermission()&&!Input.granted){this.show('scrPerm');return;}
+   Input.attach();AudioSys.playBgm('menu');this.renderSelect();this.show('scrSelect');};
+  $('btnGoSettings').onclick=()=>{click();
+   $('rngSens').value=SAVE.sens;$('rngVol').value=SAVE.vol;
+   this.renderAchv();this.show('scrSettings');};
+  // 許可フロー（必ずタップ内で requestPermission）
+  $('btnPermOk').onclick=async()=>{click();
+   const ok=await Input.requestPermission();
+   if(!ok)toast('センサーが使えないため、キーボード/ボタン操作になります');
+   this.afterPermission();};
+  $('btnPermSkip').onclick=()=>{click();Input.granted=true;this.afterPermission();};
+  $('btnSelBack').onclick=()=>{click();this.show('scrTitle');};
+  $('btnSetBack').onclick=()=>{click();this.show('scrTitle');};
+  $('rngSens').oninput=e=>{SAVE.sens=+e.target.value;save();};
+  $('rngSensP').oninput=e=>{SAVE.sens=+e.target.value;save();};
+  $('rngVol').oninput=e=>{SAVE.vol=+e.target.value;AudioSys.setVol(SAVE.vol);save();};
+  $('btnCalib').onclick=()=>{click();Input.calibrate();toast('今の角度を水平の基準にしました');};
+  $('btnCalibP').onclick=()=>{click();Input.calibrate();toast('水平をリセットしました');};
+  $('btnTuto').onclick=()=>{click();loadStage(0,true);Tuto.begin();};
+  $('btnReset').onclick=()=>{
+   if(confirm('セーブデータをすべて消します。よろしいですか？')){
+    SAVE=defaultSave();save();toast('データをリセットしました');this.renderAchv();
+   }};
+  $('btnPause').onclick=()=>{click();this.togglePause();};
+  $('btnResume').onclick=()=>{click();this.togglePause();};
+  $('btnRetry').onclick=()=>{click();loadStage(G.stageIdx,G.isTutorial);if(G.isTutorial)Tuto.begin();};
+  $('btnQuit').onclick=()=>{click();Tuto.finish();destroyStage();G.state='menu';
+   AudioSys.playBgm('menu');this.renderSelect();this.show('scrSelect');};
+  $('btnNext').onclick=()=>{click();loadStage(G.stageIdx+1,false);};
+  $('btnAgain').onclick=()=>{click();loadStage(G.stageIdx,false);};
+  $('btnToSelect').onclick=()=>{click();destroyStage();G.state='menu';
+   AudioSys.playBgm('menu');this.renderSelect();this.show('scrSelect');};
+  // ジャンプボタン（シェイクの代替にも）
+  const jb=$('btnJump');
+  const jump=e=>{e.preventDefault();AudioSys.resume();Input.queueJump();};
+  jb.addEventListener('touchstart',jump,{passive:false});
+  jb.addEventListener('mousedown',jump);
+ }
+};
+
+/* ---- 起動 ---- */
+initThree();
+initPhysics();
+Particles.init();
+Input.attachKeyboard();
+if(!Input.needsPermission())Input.attach(); // Android/PCは即リッスン
+UI.init();
+scene.background=new THREE.Color(0xffe7d1);
+loop();
+
+</script>
+</body>
+</html>
